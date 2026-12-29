@@ -4,7 +4,9 @@ name: CI
 on:
   push:
     branches:
+      - main
       - feature/ci-pipeline
+
   pull_request:
     branches:
       - main
@@ -13,25 +15,25 @@ permissions:
   contents: read
 
 jobs:
-  introduction:
+  build:
+    name: Build .NET Application
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
-      - name: Display welcome message
-        run: echo "Welcome to DevOps Engineering"
-
-      - name: Inspect runner environment
-        run: |
-          hostname
-          whoami
-          pwd
-          uname -a
-
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Display repository contents
-        run: ls -la
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
 
-      - name: Confirm workflow completion
-        run: echo "My first workflow completed successfully"
+      - name: Verify .NET environment
+        run: dotnet --info
+
+      - name: Restore dependencies
+        run: dotnet restore HealthcarePlatform.slnx
+
+      - name: Build application
+        run: dotnet build HealthcarePlatform.slnx --configuration Release --no-restore
