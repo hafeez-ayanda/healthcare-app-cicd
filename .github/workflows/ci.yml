@@ -37,3 +37,25 @@ jobs:
 
       - name: Build application
         run: dotnet build HealthcarePlatform.slnx --configuration Release --no-restore
+
+  docker:
+    name: Build Docker Image
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Docker environment
+        run: docker version
+
+      - name: Build container image
+        run: docker build -t clinical-summary-api:${{ github.sha }} .
+
+      - name: Verify container image
+        run: docker image ls clinical-summary-api
+
+      - name: Inspect image architecture
+        run: docker image inspect --format '{{.Os}}/{{.Architecture}}' clinical-summary-api:${{ github.sha }}
