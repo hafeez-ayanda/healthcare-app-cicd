@@ -39,7 +39,7 @@ jobs:
         run: dotnet build HealthcarePlatform.slnx --configuration Release --no-restore
 
   docker:
-    name: Build Docker Image
+    name: Build and Test Docker Image
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -57,5 +57,42 @@ jobs:
       - name: Verify container image
         run: docker image ls clinical-summary-api
 
-      - name: Inspect image architecture
-        run: docker image inspect --format '{{.Os}}/{{.Architecture}}' clinical-summary-api:${{ github.sha }}
+      - name: Start application container
+        run: |
+          docker run -d \
+            -p 127.0.0.1:8080:8080 \
+            --name clinical-api-test \
+            clinical-summary-api:${{ github.sha }}
+
+      - name: Smoke test health endpoint
+        shell: bash
+        run: |
+          for i in $(seq 1 15); do
+            echo "Health check attempt $i of 15"
+
+            if status=$(curl -sS \
+              --max-time 5 \
+              -o /dev/null \
+              -w '%{http_code}' \
+              http://127.0.0.1:8080/health); then
+
+              if [ "$status" = "200" ]; then
+                echo "Health check passed"
+                exit 0
+              fi
+            fi
+
+            echo "Application not ready. HTTP status: $status"
+            sleep 2
+          done
+
+          echo "Health check failed"
+          exit 1
+
+      - name: Display container logs on failure
+        if: failure()
+        run: docker logs clinical-api-test || true
+
+      - name: Remove test container
+        if: always()
+        run: docker rm -f clinical-api-test || true
